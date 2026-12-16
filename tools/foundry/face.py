@@ -4,7 +4,8 @@ faces/<name>/
   face.yaml      source book, leaves, public-domain basis, metrics, status
   specimens/     fetched page scans (jp2) + small jpg previews (+ survey sheets)
   glyphs/        manifest.csv + one cut PNG per glyph
-  svg/arrow/     Arrow casts        svg/potrace/  control traces
+  svg/glyph-tracer/  the traces the font is built from
+  svg/potrace/   control traces     svg/arrow/    Arrow casts
   ufo/           normalized glyph sources (UFO)
   dist/          compiled OTF/TTF
   proofs/        specimen sheets, overlays
@@ -72,7 +73,17 @@ class GlyphEntry:
         return chr(int(self.unicode, 16)) if self.unicode else None
 
 
+# The tracer whose outlines go into the font. potrace is always run beside it
+# as the control: it sees only the black-and-white cut, glyph-tracer reads the
+# scan's gray values.
+TRACER = "glyph-tracer"
+
+
 class Face:
+    def svg_dir(self, engine: str) -> Path:
+        return {"potrace": self.svg_potrace, "arrow": self.svg_arrow,
+                "glyph-tracer": self.svg_glyph_tracer}[engine]
+
     def __init__(self, name: str):
         self.name = name
         self.dir = FACES_DIR / name
@@ -81,6 +92,7 @@ class Face:
         self.glyphs = self.dir / "glyphs"
         self.svg_arrow = self.dir / "svg" / "arrow"
         self.svg_potrace = self.dir / "svg" / "potrace"
+        self.svg_glyph_tracer = self.dir / "svg" / "glyph-tracer"
         self.ufo = self.dir / "ufo"
         self.dist = self.dir / "dist"
         self.proofs = self.dir / "proofs"
@@ -89,7 +101,7 @@ class Face:
 
     # -- layout ---------------------------------------------------------
     def ensure_layout(self) -> None:
-        for d in (self.specimens, self.glyphs, self.svg_arrow, self.svg_potrace,
+        for d in (self.specimens, self.glyphs, self.svg_arrow, self.svg_potrace, self.svg_glyph_tracer,
                   self.ufo, self.dist, self.proofs, self.log):
             d.mkdir(parents=True, exist_ok=True)
 

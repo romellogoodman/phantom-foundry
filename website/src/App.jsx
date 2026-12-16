@@ -379,7 +379,7 @@ function Index({ index, query, books }) {
         </p>
         <p className="intro__note">
           None of this type is drawn by a model. Coding agents built the tools, and models read which letter is in
-          each box and what a caption says. Every outline is traced from a printed page by potrace. All of it is
+          each box and what a caption says. Every outline is traced from a printed page by glyph-tracer, a tracer written for this project. All of it is
           public so you can check the work: the tools, the record behind each letter, and the fonts, under the SIL
           Open Font License and MIT. It is on{" "}
           <a className="link" href={REPO}>
@@ -733,7 +733,7 @@ function Family({ face, index }) {
         <section className="family__section">
           <h2 className="family__h2">Scan against trace</h2>
           <p className="family__caption">
-            Gray is the scan. Cyan is potrace, the trace that made the font. Magenta is Arrow, Quiver&rsquo;s model.
+            Gray is the scan. Cyan is potrace, the control trace that sees only the black-and-white cut. Magenta is Arrow, Quiver&rsquo;s model.
             Black where all agree. Arrow was shown the R twice and both times drew a picture of it rather than its
             edge.
           </p>
@@ -810,7 +810,7 @@ const STEPS = [
   ["Catalog", "Each page is searched for lines of large type. Every letter shape on a line gets a box, and the caption beside it, or the heading over the page, says which typeface and size the line shows."],
   ["Found", "A typeface that one book shows large enough, with enough letters, becomes a strike: a folder holding its source pages and a record of where everything came from. The same typeface in another book is another strike."],
   ["Read", "Someone has to say which letter is in each box. Two small vision models read every line separately, and a line counts only when both give the same letters and the count fits the boxes. The rest wait for a stronger reader or a person. The archive\u2019s own text recognition gets about one letter in five wrong on display type, so it is only ever a cross-check."],
-  ["Cut and cast", "Each labelled box is cropped from the scan, cleaned to black and white and traced into an outline with potrace."],
+  ["Cut and cast", "Each labelled box is cropped from the scan, and traced into an outline with glyph-tracer, which reads the edge of the ink from the scan\u2019s gray values. A black-and-white copy of the crop says which ink is the letter, and potrace traces that copy too, as a control."],
   ["Sort and justify", "The outlines are scaled onto one baseline and cap height, and the space beside each letter is set from the gaps measured on the printed page."],
   ["Proof", "The font is compiled, then set against the lines it came from. Checks flag a trace that strays from its scan, a letter that does not fit its line, and a letter that looks unlike the others filed under the same name, the sign of a wrong label. A strike that fails that last check badly is held back until a person has looked."],
 ];
@@ -869,7 +869,7 @@ function Process() {
         Every font here starts as ink on a page. A strike is one typeface as one book shows it, carried from the scan
         to a working font by a chain of small programs that pass plain files to one another, so each step can be
         opened, checked and run again. None of it starts from another font file, and no model draws a letter: models
-        read which letter is in a box and what a caption says, and potrace traces every outline from the page.
+        read which letter is in a box and what a caption says, and glyph-tracer traces every outline from the page.
       </p>
       <ol className="process__steps">
         {STEPS.map(([name, text]) => (

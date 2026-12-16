@@ -10,7 +10,7 @@ data a strike is still a **proto** (traced, machine-spaced) → **draft** (revie
 Wherever the project describes itself, say exactly this about models, no more and
 no less: coding agents built the pipeline; models read which letter is in a box
 and read captions; no model draws a letterform — every outline is traced from a
-printed page by potrace. The project's argument is "you can check our work", so
+printed page by glyph-tracer, a tracer written for this project. The project's argument is "you can check our work", so
 anything that makes the record less true than the work is the first bug to fix.
 
 ## Why
@@ -24,7 +24,9 @@ pipeline rebuilds byte-for-byte from those is kept for draft and release faces
 but not committed for protos — `foundry build <face>` is the way back. The gap
 between the historical scan and a tracer's interpretation is a subject, not a
 defect; Quiver's Arrow model turned out to *depict* letters rather than trace
-them, so potrace is the production tracer and Arrow is a research instrument.
+them, so Arrow is a research instrument. The production tracer is
+[glyph-tracer](https://github.com/romellogoodman/glyph-tracer), which reads the ink edge from the scan's gray
+values; potrace, which sees only the black-and-white cut, traces every glyph beside it as the control.
 
 ## What
 
@@ -56,7 +58,8 @@ a book:    shelve → catalog → found → read | read-models → label --auto 
 
 ## How
 
-- Python 3.12 via uv: `uv sync`. potrace via `brew install potrace`.
+- Python 3.12 via uv: `uv sync`. potrace via `brew install potrace`. glyph-tracer on PATH
+  (`cargo install --git https://github.com/romellogoodman/glyph-tracer`), or `GLYPH_TRACER` set to its binary.
 - Tests: `.venv/bin/pytest` (geometry, sort placement, construct, justify).
 - Run a stage: `.venv/bin/foundry <stage> <face> [--glyph G]`; `foundry --help` lists them.
   Rebuild a face: `foundry build <face>` (cut → proof, skipping unchanged stages); every face:
@@ -75,7 +78,7 @@ a book:    shelve → catalog → found → read | read-models → label --auto 
   sizes become `.six`/`.eight` alternates (unencoded).
 - A founded proto commits only its record — `face.yaml`, `CHANGELOG.md`, `glyphs/manifest.csv`,
   `specimens/*.json`, the decisions' logs (`log/found|label|rename….jsonl`; not the per-build stage logs), `svg/arrow/` — and `found` writes a `.gitignore` in the face for the rest
-  (cuts, potrace SVGs, UFO, `dist/`, `proofs/`). With the book shelved, `foundry build <face>` relinks
+  (cuts, traced SVGs, UFO, `dist/`, `proofs/`). With the book shelved, `foundry build <face>` relinks
   the scans and rebuilds all of it identically. Delete that `.gitignore` when a face goes to draft:
   from then on its UFO is hand-edited and everything is committed. A fresh clone gets fonts and
   proofs back with `foundry shelve <archive_id>` then `foundry build --all -j 6`.

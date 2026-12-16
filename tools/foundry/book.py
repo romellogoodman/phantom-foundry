@@ -668,6 +668,7 @@ glyphs/*
 specimens/*.jpg
 specimens/*.png
 svg/potrace/
+svg/glyph-tracer/
 ufo/
 dist/
 proofs/
@@ -734,7 +735,7 @@ def found(name: str, book: Book, series: str, title: str | None = None, leaves: 
         f"Maturity: **proto** (0.x, traced, machine-spaced) → **draft** (reviewed by a person) → "
         f"**release** (1.0: spaced, kerned, cleaned, tested).\n\n"
         f"## 0.1.0 — {time.strftime('%Y-%m-%d')} · proto\n\n"
-        f"- Founded from the book catalog: every letter the specimen shows at display size, traced with potrace.\n"
+        f"- Founded from the book catalog: every letter the specimen shows at display size, traced with glyph-tracer.\n"
         f"  Who read each line is recorded with the reading (`books/{book.archive_id}/readings.json`, `by`) and\n"
         f"  shown on the face's page; the archive's OCR is only a cross-check. No constructed letters.\n")
     (face.dir / ".gitignore").write_text(PROTO_GITIGNORE)

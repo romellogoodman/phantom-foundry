@@ -14,7 +14,8 @@ else takes a strike further.
 
 **What models do here, and don't.** Coding agents built the pipeline. Models
 read which letter is in a box and read captions. No model draws a letterform:
-every outline is traced from a printed page by potrace. Who read each line is
+every outline is traced from a printed page by glyph-tracer, a tracer written for
+this project. Who read each line is
 recorded with the reading, and the tests behind the choice of readers are in
 [agent_docs/reader-bakeoff.md](agent_docs/reader-bakeoff.md).
 
@@ -75,14 +76,21 @@ Both produce `glyphs/manifest.csv`, and `build` takes it from there:
 | stage | does |
 |---|---|
 | `cut` | crop and binarize each letter from the scan |
-| `cast` | trace it to outlines with potrace |
+| `cast` | trace it to outlines with glyph-tracer, and with potrace as the control |
 | `sort` | shared baseline and scale per specimen line; write the UFO |
 | `construct` | build letters the specimen lacks from traced parts — always flagged |
 | `justify` | sidebearings from ink profiles and the printed gaps |
 | `matrix` | compile OTF/TTF with the provenance table embedded |
 | `proof` | scan/trace overlays, alphabet sheet, re-set specimen lines, `checks.json` |
 
-potrace is the production tracer. [Quiver AI's Arrow model](https://quiver.ai)
+[glyph-tracer](https://github.com/romellogoodman/glyph-tracer) is the production tracer. It reads the ink
+edge from the scan's gray values and draws the way type is drawn: points at the
+extremes of curves, straight stems as lines. potrace, which sees only the
+black-and-white cut, traces every glyph beside it as the control (faces before
+0.2.0 were built from potrace's traces). Across the library's 87,279 letters
+its traces carry 21% fewer on-curve points than potrace's (2.58 million against
+3.28 million), fewer on 90% of letters; four cuts it finds no letter in (slivers
+of page-edge shadow) fall back to the control, and the log says so. [Quiver AI's Arrow model](https://quiver.ai)
 turned out to *depict* letters rather than trace them, so it is a research
 instrument: every Arrow cast is paired with the potrace trace of the same
 input, and the gap between them is a subject, not a defect.
@@ -107,11 +115,12 @@ design.
 
 ## Usage
 
-Python 3.12 via [uv](https://docs.astral.sh/uv/), plus potrace:
+Python 3.12 via [uv](https://docs.astral.sh/uv/), plus potrace and glyph-tracer:
 
 ```sh
 uv sync
 brew install potrace
+cargo install --git https://github.com/romellogoodman/glyph-tracer
 
 .venv/bin/foundry --help            # list the stages
 .venv/bin/foundry build <face>      # cut → proof, skipping unchanged stages

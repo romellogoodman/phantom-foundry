@@ -147,16 +147,18 @@ def cut(face: str, glyph: list[str] = typer.Option(None, "--glyph", "-g", help="
 
 @app.command()
 def cast(face: str, glyph: list[str] = typer.Option(None, "--glyph", "-g"),
-         engine: str = typer.Option("potrace", help="potrace | arrow"),
+         engine: str = typer.Option("glyph-tracer", help="glyph-tracer | potrace | arrow"),
          from_svg: str = typer.Option(None, "--from", help="(arrow) path to SVG returned by Arrow"),
          model: str = typer.Option(None, help="(arrow) model id"),
          task_id: str = typer.Option(None, help="(arrow) Quiver task id"),
          creation_id: str = typer.Option(None, help="(arrow) Quiver creation id"),
          input_png: str = typer.Option(None, "--input", help="(arrow) the PNG actually sent, if a variant")):
-    """Vectorize cut glyphs. potrace runs locally; arrow ingests an SVG the agent fetched via Quiver MCP."""
-    from .cast import cast_potrace, cast_arrow_ingest
+    """Vectorize cut glyphs. glyph-tracer and potrace run locally; arrow ingests an SVG the agent fetched via Quiver MCP."""
+    from .cast import cast_glyph_tracer, cast_potrace, cast_arrow_ingest
     f = Face(face)
-    if engine == "potrace":
+    if engine == "glyph-tracer":
+        _out(cast_glyph_tracer(f, glyph or None))
+    elif engine == "potrace":
         _out(cast_potrace(f, glyph or None))
     elif engine == "arrow":
         if not (glyph and len(glyph) == 1 and from_svg):
@@ -164,7 +166,7 @@ def cast(face: str, glyph: list[str] = typer.Option(None, "--glyph", "-g"),
         _out(cast_arrow_ingest(f, glyph[0], from_svg, model=model, task_id=task_id,
                                creation_id=creation_id, input_png=input_png))
     else:
-        raise typer.BadParameter("engine must be potrace or arrow")
+        raise typer.BadParameter("engine must be glyph-tracer, potrace or arrow")
 
 
 @app.command()
@@ -184,7 +186,7 @@ def diff(face: str, glyph: list[str] = typer.Option(None, "--glyph", "-g")):
 
 @app.command()
 def sort(face: str, glyph: list[str] = typer.Option(None, "--glyph", "-g"),
-         engine: str = typer.Option("potrace", help="which trace feeds the UFO: potrace | arrow")):
+         engine: str = typer.Option("glyph-tracer", help="which trace feeds the UFO: glyph-tracer | potrace | arrow")):
     """Normalize traces (UPM, baseline, winding, counters) into the face's UFO."""
     from .sort import sort as _sort
     _out(_sort(Face(face), glyph or None, engine=engine))
