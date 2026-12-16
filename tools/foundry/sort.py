@@ -29,7 +29,7 @@ from fontTools.pens.roundingPen import RoundingPen
 from fontTools.pens.transformPen import TransformPen
 from svgelements import SVG
 
-from .face import Face, GlyphEntry, fname
+from .face import Face, GlyphEntry, fname, TRACER
 from .outline import flatten, path_stats, signed_area, svg_to_path
 
 
@@ -91,7 +91,7 @@ def svg_doc_size(svg_file) -> tuple[float, float]:
 
 def glyph_transform(info: dict, doc_size: tuple[float, float], scale: float, baseline_px: float,
                     lsb: float) -> Transform:
-    """SVG units → font units for a potrace trace of the cut PNG.
+    """SVG units → font units for a trace in the cut PNG's frame (potrace, glyph-tracer).
 
     SVG → cut pixels by the document size; cut pixels → page pixels by the
     cut's origin (tight box minus pad); page → font: x from the ink's left
@@ -139,7 +139,7 @@ def _fit_to_ink(path: pathops.Path, info: dict) -> Transform:
 
 # -- the stage ------------------------------------------------------------
 
-def sort(face: Face, glyphs: list[str] | None = None, engine: str = "potrace") -> dict:
+def sort(face: Face, glyphs: list[str] | None = None, engine: str = TRACER) -> dict:
     face.ensure_layout()
     data = face.load()
     metrics = data.setdefault("metrics", {})
@@ -174,20 +174,24 @@ def sort(face: Face, glyphs: list[str] | None = None, engine: str = "potrace") -
 
     font = open_or_create_font(face)
     font.info.unitsPerEm = upm
-    src_dir = face.svg_arrow if engine == "arrow" else face.svg_potrace
+    src_dir = face.svg_dir(engine)
     if glyphs:
         entries = [e for e in entries if e.glyph in glyphs]
 
     results = []
     for e in entries:
         svg = src_dir / f"{fname(e.glyph)}.svg"
+        used = engine
+        if not svg.exists() and engine == TRACER:
+            # glyph-tracer found no letter in this cut (logged by `cast`): the control trace stands in
+            svg, used = face.svg_potrace / f"{fname(e.glyph)}.svg", "potrace"
         if not svg.exists():
             continue
         info = face.glyph_info(e.glyph)
         m = lines[e.group]
         path = svg_to_path(svg)
         baseline = m["baselines"].get(str(e.band or ""), m["baseline_px"])
-        if engine == "potrace":
+        if engine != "arrow":                              # a trace in the cut's own frame
             xform = glyph_transform(info, svg_doc_size(svg), m["scale"], baseline, sb)
         else:
             xform = glyph_transform(info, tuple(info["cut_size"]), m["scale"], baseline, sb) \
@@ -204,7 +208,7 @@ def sort(face: Face, glyphs: list[str] | None = None, engine: str = "potrace") -
         g.width = int(round(r + sb))
         stem_units = round(info["stem_px"] * m["scale"], 1) if info.get("stem_px") else None
         g.lib["com.phantomfoundry.sort"] = {
-            "engine": engine, "source_svg": str(svg.relative_to(face.dir)),
+            "engine": used, "source_svg": str(svg.relative_to(face.dir)),
             "source_sha256": hashlib.sha256(svg.read_bytes()).hexdigest(),
             "line": e.group, "band": e.band, "category": e.category, "scale": round(m["scale"], 5),
             "baseline_px": baseline, "cap_height_px": m["cap_height_px"],
@@ -212,7 +216,7 @@ def sort(face: Face, glyphs: list[str] | None = None, engine: str = "potrace") -
             "sidebearing": sb, "dropped_contours": dropped,
             **({"stem_units": stem_units} if stem_units is not None else {}),   # plist cannot hold None
         }
-        rec = {"glyph": e.glyph, "engine": engine, "line": e.group, "category": e.category,
+        rec = {"glyph": e.glyph, "engine": used, "line": e.group, "category": e.category,
                "width": g.width, "bounds": [round(v) for v in (l, b, r, t)],
                "stem_units": stem_units, "dropped_contours": dropped, **path_stats(out),
                "scale": round(m["scale"], 5)}

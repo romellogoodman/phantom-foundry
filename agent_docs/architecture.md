@@ -4,7 +4,7 @@ Phantom Foundry publishes strikes: faithful impressions of public domain
 type, traced from scanned specimen books and ready to be justified. A strike is
 one typeface as one book shows it, an artifact that carries its own provenance.
 Coding agents built the pipeline; models read which letter is in a box and read
-captions; no model draws a letterform, every outline is traced by potrace.
+captions; no model draws a letterform, every outline is traced by glyph-tracer.
 
 ## Design principles
 
@@ -18,8 +18,10 @@ captions; no model draws a letterform, every outline is traced by potrace.
    page, specimen line, and pixel box — or, if constructed, the traced glyphs
    it was built from. That record ships inside the compiled font (`PHFD` table)
    and beside it (`dist/<face>-provenance.json`, `proofs/face.json`).
-4. **Dual-trace when Arrow is used.** potrace is the production tracer: it is
-   deterministic, free, and matched the scan at 99%. Quiver's Arrow model
+4. **Always a control trace.** glyph-tracer is the production tracer (`face.TRACER`): it is
+   deterministic, free, and reads the edge from the scan's gray values in the cut's frame,
+   with the cut as the mask of which ink is the letter. potrace traces the black-and-white
+   cut beside it, every time, as the control; it was the production tracer until 0.2.0. Quiver's Arrow model
    composes a picture of the letter rather than tracing its edge; when it is
    called, the potrace trace of the same input is the control that makes its
    opinions visible. Credits are scarce; Arrow is a research instrument now.
@@ -69,7 +71,7 @@ glyphs/manifest.csv one row per cut: glyph, unicode, leaf, line, category, box
       │             tight box in page coords, stem width
       ▼
 glyphs/             one PNG (+ raw crop, + JSON record) per letter
-      │  cast       potrace control trace; `--engine arrow` ingests an SVG the agent
+      │  cast       glyph-tracer trace (what `sort` reads) and potrace control trace; `--engine arrow` ingests an SVG the agent
       │             fetched via Quiver MCP, logging ids + input checksum; `diff` scores them
       ▼
 svg/                traces from both engines + deviation metrics
@@ -116,14 +118,14 @@ proofs/             QA output, checks.json, the publishable artifacts, and the w
   (`log/found|label|rename.jsonl`; `justify` reads `label.jsonl`; the per-build
   stage logs are rewritten by every build and are not kept for protos), `construct.yaml`, `CHANGELOG.md`, `svg/arrow/`
   (paid, not deterministic), and at book level `book.yaml` and `readings.json`.
-  Everything else — cuts, potrace traces, UFO, fonts, proofs, survey sheets —
+  Everything else — cuts, traces, UFO, fonts, proofs, survey sheets —
   is rebuilt by `foundry build`, which first links any missing source leaf from
   the shelved book (`link_specimens`). Tested on Tudor: rebuilt from the record
   alone, every cut, trace and `.glif` was byte-identical. So `found` gives a
   proto a `.gitignore` for its outputs (~100 KB committed instead of ~6 MB);
   deleting it is part of promoting a face to draft, because a reviewed UFO has
   hand edits no stage can reproduce. Identical means with the pinned tools:
-  `uv.lock` and the same potrace; a different JPEG 2000 decoder may move pixels.
+  `uv.lock`, the same potrace and the same glyph-tracer (its version is in `log/cast.jsonl`); a different JPEG 2000 decoder may move pixels.
   The rebuild needs the book: if the Internet Archive withdraws an item, a
   proto's outputs go with it, which is the risk accepted for protos only.
 - **Sizes.** Wood type specimens show one design at several sizes, each a
@@ -175,7 +177,7 @@ phantom-foundry/
       construct.yaml   # recipes for letters the specimen doesn't show
       specimens/       # scans (ignored; linked from books/ or fetched) + survey sheet/JSON + labels.json
       glyphs/          # manifest.csv (glyph, unicode, leaf, line, band, category, box) + cuts + per-glyph JSON
-      svg/arrow/ svg/potrace/
+      svg/glyph-tracer/ svg/potrace/ svg/arrow/
       ufo/  dist/  proofs/  log/
   website/             # Vite + React; type tester; reads proofs/face.json
   .github/workflows/release.yml
@@ -184,7 +186,7 @@ phantom-foundry/
 ## Tech choices
 
 - **Python** — fontTools, fontmake, ufoLib2, skia-pathops, svgelements, Pillow, numpy.
-- **potrace** for production traces; **Arrow via Quiver's MCP server** for research.
+- **glyph-tracer** for production traces, **potrace** for the control; **Arrow via Quiver's MCP server** for research.
 - **UFO** as the master source format; compiled binaries are build artifacts.
 
 ## Explicitly deferred

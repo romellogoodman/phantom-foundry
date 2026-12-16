@@ -17,7 +17,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
-from .face import FACES_DIR, Face
+from .face import FACES_DIR, TRACER, Face
 
 STAGES = ["cut", "cast", "sort", "construct", "justify", "matrix", "proof"]
 
@@ -42,8 +42,8 @@ def fingerprints(face: Face) -> dict[str, str]:
     leaves = data.get("source", {}).get("leaves", [])
     return {
         "cut": _h([face.manifest_path] + [face.specimen_jp2(l) for l in leaves]),
-        "cast": _h(list(face.glyphs.glob("*.png"))),
-        "sort": _h(list(face.svg_potrace.glob("*.svg")) + list(face.glyphs.glob("*.json")) + [face.manifest_path],
+        "cast": _h(list(face.glyphs.glob("*.png")), TRACER),
+        "sort": _h(list(face.svg_dir(TRACER).glob("*.svg")) + list(face.glyphs.glob("*.json")) + [face.manifest_path],
                    _section(face, "metrics")),
         "construct": _h([face.dir / "construct.yaml"]),
         "justify": _h([], _section(face, "metrics")),
@@ -122,7 +122,7 @@ def _outputs_exist(face: Face, stage: str) -> bool:
     if stage == "cut":
         return any(face.glyphs.glob("*.png"))
     if stage == "cast":
-        return any(face.svg_potrace.glob("*.svg"))
+        return any(face.svg_potrace.glob("*.svg")) and any(face.svg_dir(TRACER).glob("*.svg"))
     if stage in ("sort", "construct", "justify"):
         return ufo_path(face).exists()
     if stage == "matrix":
@@ -136,7 +136,9 @@ def _run_stage(face: Face, stage: str) -> None:
     if stage == "cut":
         from .cut import cut; cut(face)
     elif stage == "cast":
-        from .cast import cast_potrace; cast_potrace(face)
+        from .cast import cast_glyph_tracer, cast_potrace
+        cast_potrace(face)                                  # the control
+        cast_glyph_tracer(face)                             # what sort reads
     elif stage == "sort":
         from .sort import sort; sort(face)
     elif stage == "construct":

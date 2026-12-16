@@ -21,7 +21,7 @@ from PIL import Image, ImageDraw, ImageFont
 from fontTools.ttLib import TTFont
 
 from .cast import _fit_to_box
-from .face import Face, fname
+from .face import TRACER, Face, fname
 from .outline import bbox_of_mask, rasterize, svg_to_path
 
 
@@ -35,11 +35,11 @@ def _masks(face: Face, glyph: str):
     size = (scan.shape[1], scan.shape[0])
     bbox = bbox_of_mask(scan)
     out = {"scan": scan}
-    for engine, d in (("potrace", face.svg_potrace), ("arrow", face.svg_arrow)):
-        svg = d / f"{fname(glyph)}.svg"
+    for engine in ("glyph-tracer", "potrace", "arrow"):
+        svg = face.svg_dir(engine) / f"{fname(glyph)}.svg"
         if svg.exists():
             path = svg_to_path(svg)
-            if engine == "potrace":
+            if engine != "arrow":
                 dw, dh = svg_doc_size(svg)
                 out[engine] = rasterize(path, size, (size[0] / dw, size[1] / dh, 0, 0))
             else:
@@ -64,7 +64,7 @@ def overlay_image(masks: dict) -> Image.Image:
 
 
 def traces_image(masks: dict) -> Image.Image:
-    panels = [k for k in ("scan", "potrace", "arrow") if k in masks]
+    panels = [k for k in ("scan", "glyph-tracer", "potrace", "arrow") if k in masks]
     h, w = masks["scan"].shape
     gap = 20
     sheet = Image.new("RGB", (len(panels) * (w + gap) + gap, h + 2 * gap + 30), "white")
@@ -163,7 +163,7 @@ def run_checks(face: Face, data: dict, entries, glyph_iou: dict, font) -> dict:
             floor = min(floor, 1 - 1.5 / max(4.0, float(stem)))
         if iou is not None and iou < floor:
             items.append({"level": "warn", "check": "trace_iou", "glyph": e.glyph, "value": round(iou, 3),
-                          "note": f"potrace trace overlaps the scan by less than {int(floor * 100)}% (cap {int(cap_px)} px)"})
+                          "note": f"the trace overlaps the cut by less than {int(floor * 100)}% (cap {int(cap_px)} px)"})
         if info.get("specks"):
             items.append({"level": "info", "check": "specks", "glyph": e.glyph, "value": len(info["specks"]),
                           "note": "marks beside the letter were recorded, not cut"})
@@ -372,8 +372,9 @@ def proof(face: Face, glyph_sheets: bool | None = None) -> dict:
         if not (face.glyphs / f"{fname(e.glyph)}.png").exists():
             continue
         masks = _masks(face, e.glyph)
-        if "potrace" in masks:
-            glyph_iou[e.glyph] = _iou(masks["scan"], masks["potrace"])
+        traced = masks.get(TRACER, masks.get("potrace"))
+        if traced is not None:
+            glyph_iou[e.glyph] = _iou(masks["scan"], traced)
         if not (glyph_sheets or "arrow" in masks):
             continue
         overlay_image(masks).save(face.proofs / f"{fname(e.glyph)}_overlay.png")

@@ -5,6 +5,7 @@ Unchanged files are skipped (sha1 kept in .r2-manifest.json, ignored by git). Ne
 
   scripts/publish-assets.py            upload what changed
   scripts/publish-assets.py --dry      say what would go
+  scripts/publish-assets.py --cf       upload with Cloudflare's `cf` CLI instead of wrangler (no Cache-Control)
 """
 import hashlib
 import json
@@ -63,6 +64,11 @@ def put(job):
     cache = CACHE.get(key.removeprefix("proofs/"), "public, max-age=86400")
     cmd = ["npx", "--no-install", "wrangler", "r2", "object", "put", f"{BUCKET}/{key}", "--file", str(path),
            "--content-type", ctype, "--cache-control", cache, "--remote"]
+    if "--cf" in sys.argv:
+        # Cloudflare's `cf` CLI, for when wrangler's login has lapsed. It cannot set Cache-Control,
+        # so objects put this way are served without one until wrangler next uploads them.
+        cmd = ["cf", "r2", "objects", "put", key, "--bucket-name", BUCKET, "--file", str(path),
+               "--content-type", ctype, "--quiet"]
     for attempt in range(5):
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
         if r.returncode == 0:
